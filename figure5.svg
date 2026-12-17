@@ -1,0 +1,98 @@
+<svg width="1200" height="600" viewBox="0 0 1200 600" xmlns="http://www.w3.org/2000/svg"><rect width="100%" height="100%" fill="white"/><g font-family="Times New Roman" font-size="32" fill="#162533">
+<rect x="1" y="128" width="1194" height="58" stroke="none" stroke-width="2.5" stroke-dasharray="none" fill="#f1f5f8"/>
+<rect x="1" y="246" width="1194" height="58" stroke="none" stroke-width="2.5" stroke-dasharray="none" fill="#f1f5f8"/>
+<rect x="1" y="378" width="1194" height="58" stroke="none" stroke-width="2.5" stroke-dasharray="none" fill="#f1f5f8"/>
+<path d="M319.0,67 L319.0,500" stroke="#d6dfe4" stroke-width="1.5" stroke-dasharray="none"/>
+<text x="319.0" y="532" text-anchor="middle" fill="#162533" font-size="29" font-weight="400" font-style="normal">−300</text>
+<path d="M401.0,67 L401.0,500" stroke="#d6dfe4" stroke-width="1.5" stroke-dasharray="none"/>
+<text x="401.0" y="532" text-anchor="middle" fill="#162533" font-size="29" font-weight="400" font-style="normal">−200</text>
+<path d="M483.0,67 L483.0,500" stroke="#d6dfe4" stroke-width="1.5" stroke-dasharray="none"/>
+<text x="483.0" y="532" text-anchor="middle" fill="#162533" font-size="29" font-weight="400" font-style="normal">−100</text>
+<path d="M565.0,67 L565.0,500" stroke="#465969" stroke-width="2.5" stroke-dasharray="none"/>
+<text x="565.0" y="532" text-anchor="middle" fill="#162533" font-size="29" font-weight="400" font-style="normal">0</text>
+<path d="M647.0,67 L647.0,500" stroke="#d6dfe4" stroke-width="1.5" stroke-dasharray="none"/>
+<text x="647.0" y="532" text-anchor="middle" fill="#162533" font-size="29" font-weight="400" font-style="normal">100</text>
+<path d="M729.0,67 L729.0,500" stroke="#d6dfe4" stroke-width="1.5" stroke-dasharray="none"/>
+<text x="729.0" y="532" text-anchor="middle" fill="#162533" font-size="29" font-weight="400" font-style="normal">200</text>
+<path d="M811.0,67 L811.0,500" stroke="#d6dfe4" stroke-width="1.5" stroke-dasharray="none"/>
+<text x="811.0" y="532" text-anchor="middle" fill="#162533" font-size="29" font-weight="400" font-style="normal">300</text>
+<path d="M893.0,67 L893.0,500" stroke="#d6dfe4" stroke-width="1.5" stroke-dasharray="none"/>
+<text x="893.0" y="532" text-anchor="middle" fill="#162533" font-size="29" font-weight="400" font-style="normal">400</text>
+<text x="5" y="39" text-anchor="start" fill="#162533" font-size="33" font-weight="700" font-style="normal">Layout</text>
+<text x="602" y="39" text-anchor="middle" fill="#162533" font-size="34" font-weight="700" font-style="normal">Paired difference (µs)</text>
+<text x="1024" y="39" text-anchor="middle" fill="#162533" font-size="31" font-weight="700" font-style="normal">Median</text>
+<text x="1190" y="39" text-anchor="end" fill="#162533" font-size="31" font-weight="700" font-style="normal">A/A</text>
+<path d="M0,62 L1197,62" stroke="#162533" stroke-width="2" stroke-dasharray="none"/>
+<path d="M0,500 L1197,500" stroke="#162533" stroke-width="2" stroke-dasharray="none"/>
+<text x="5" y="109" text-anchor="start" fill="#162533" font-size="32" font-weight="400" font-style="normal">Desktop X5</text>
+<circle cx="687.0988199999996" cy="91" r="5.6" fill="#214f76" stroke="#214f76" stroke-width="2.6"/>
+<circle cx="344.77382999999986" cy="105" r="5.6" fill="white" stroke="#214f76" stroke-width="2.6"/>
+<circle cx="584.47418" cy="91" r="5.6" fill="#214f76" stroke="#214f76" stroke-width="2.6"/>
+<circle cx="545.31385" cy="105" r="5.6" fill="white" stroke="#214f76" stroke-width="2.6"/>
+<circle cx="453.63252" cy="91" r="5.6" fill="#214f76" stroke="#214f76" stroke-width="2.6"/>
+<circle cx="577.8986" cy="119" r="5.6" fill="white" stroke="#214f76" stroke-width="2.6"/>
+<text x="1082" y="109" text-anchor="end" fill="#162533" font-size="32" font-weight="700" font-style="normal">−4.1</text>
+<text x="1194" y="109" text-anchor="end" fill="#162533" font-size="31" font-weight="400" font-style="normal">302.2</text>
+<text x="5" y="168" text-anchor="start" fill="#162533" font-size="32" font-weight="400" font-style="normal">Desktop XT</text>
+<circle cx="464.30277" cy="150" r="5.6" fill="#214f76" stroke="#214f76" stroke-width="2.6"/>
+<path d="M325,157 L242,157" stroke="#97421d" stroke-width="2.6" stroke-dasharray="none"/>
+<path d="M242 157 l12.894853916040391 -5.451856792321108 L254.8948539160404 162.4518567923211Z" fill="#97421d"/>
+<text x="335" y="165" text-anchor="start" fill="#97421d" font-size="26" font-weight="400" font-style="normal">−3,158</text>
+<circle cx="596.4223999999999" cy="150" r="5.6" fill="#214f76" stroke="#214f76" stroke-width="2.6"/>
+<circle cx="588.8743" cy="178" r="5.6" fill="white" stroke="#214f76" stroke-width="2.6"/>
+<circle cx="529.5678" cy="150" r="5.6" fill="#214f76" stroke="#214f76" stroke-width="2.6"/>
+<circle cx="563.19887" cy="164" r="5.6" fill="white" stroke="#214f76" stroke-width="2.6"/>
+<text x="1082" y="168" text-anchor="end" fill="#162533" font-size="32" font-weight="700" font-style="normal">−22.7</text>
+<text x="1194" y="168" text-anchor="end" fill="#162533" font-size="31" font-weight="400" font-style="normal">49.7</text>
+<text x="5" y="227" text-anchor="start" fill="#162533" font-size="32" font-weight="400" font-style="normal">Shopping X5</text>
+<circle cx="435.14562000000006" cy="223" r="5.6" fill="white" stroke="#214f76" stroke-width="2.6"/>
+<circle cx="883.87996" cy="209" r="5.6" fill="#214f76" stroke="#214f76" stroke-width="2.6"/>
+<circle cx="537.6259399999999" cy="223" r="5.6" fill="white" stroke="#214f76" stroke-width="2.6"/>
+<circle cx="581.6107400000001" cy="209" r="5.6" fill="#214f76" stroke="#214f76" stroke-width="2.6"/>
+<circle cx="504.3392699999999" cy="223" r="5.6" fill="white" stroke="#214f76" stroke-width="2.6"/>
+<circle cx="586.5963399999999" cy="237" r="5.6" fill="#214f76" stroke="#214f76" stroke-width="2.6"/>
+<text x="1082" y="227" text-anchor="end" fill="#162533" font-size="32" font-weight="700" font-style="normal">−6.6</text>
+<text x="1194" y="227" text-anchor="end" fill="#162533" font-size="31" font-weight="400" font-style="normal">357.5</text>
+<text x="5" y="286" text-anchor="start" fill="#162533" font-size="32" font-weight="400" font-style="normal">Shopping XT</text>
+<circle cx="851.6264899999995" cy="282" r="5.6" fill="white" stroke="#214f76" stroke-width="2.6"/>
+<circle cx="557.6077" cy="268" r="5.6" fill="#214f76" stroke="#214f76" stroke-width="2.6"/>
+<circle cx="512.5860100000001" cy="282" r="5.6" fill="white" stroke="#214f76" stroke-width="2.6"/>
+<circle cx="560.46171" cy="296" r="5.6" fill="#214f76" stroke="#214f76" stroke-width="2.6"/>
+<circle cx="582.31799" cy="282" r="5.6" fill="white" stroke="#214f76" stroke-width="2.6"/>
+<circle cx="557.5613700000001" cy="254" r="5.6" fill="#214f76" stroke="#214f76" stroke-width="2.6"/>
+<text x="1082" y="286" text-anchor="end" fill="#162533" font-size="32" font-weight="700" font-style="normal">−7.3</text>
+<text x="1194" y="286" text-anchor="end" fill="#162533" font-size="31" font-weight="400" font-style="normal">536.5</text>
+<path d="M0,311 L1198,311" stroke="#465969" stroke-width="1.3" stroke-dasharray="none"/>
+<text x="5" y="359" text-anchor="start" fill="#162533" font-size="32" font-weight="400" font-style="normal">Separate</text>
+<circle cx="593.0370300000001" cy="341" r="5.6" fill="#214f76" stroke="#214f76" stroke-width="2.6"/>
+<circle cx="542.40244" cy="355" r="5.6" fill="white" stroke="#214f76" stroke-width="2.6"/>
+<circle cx="579.80715" cy="327" r="5.6" fill="#214f76" stroke="#214f76" stroke-width="2.6"/>
+<circle cx="550.32528" cy="369" r="5.6" fill="white" stroke="#214f76" stroke-width="2.6"/>
+<circle cx="591.9866099999999" cy="369" r="5.6" fill="#214f76" stroke="#214f76" stroke-width="2.6"/>
+<circle cx="591.4445900000001" cy="355" r="5.6" fill="white" stroke="#214f76" stroke-width="2.6"/>
+<text x="1082" y="359" text-anchor="end" fill="#162533" font-size="32" font-weight="700" font-style="normal">+25.2</text>
+<text x="1194" y="359" text-anchor="end" fill="#162533" font-size="31" font-weight="400" font-style="normal">86.2</text>
+<text x="5" y="418" text-anchor="start" fill="#162533" font-size="32" font-weight="400" font-style="normal">Overlap</text>
+<circle cx="524.7679300000001" cy="414" r="5.6" fill="white" stroke="#214f76" stroke-width="2.6"/>
+<circle cx="571.34762" cy="400" r="5.6" fill="#214f76" stroke="#214f76" stroke-width="2.6"/>
+<circle cx="565.95571" cy="428" r="5.6" fill="white" stroke="#214f76" stroke-width="2.6"/>
+<circle cx="592.55323" cy="400" r="5.6" fill="#214f76" stroke="#214f76" stroke-width="2.6"/>
+<circle cx="553.68605" cy="414" r="5.6" fill="white" stroke="#214f76" stroke-width="2.6"/>
+<circle cx="533.54316" cy="400" r="5.6" fill="#214f76" stroke="#214f76" stroke-width="2.6"/>
+<text x="1082" y="418" text-anchor="end" fill="#162533" font-size="32" font-weight="700" font-style="normal">−6.3</text>
+<text x="1194" y="418" text-anchor="end" fill="#162533" font-size="31" font-weight="400" font-style="normal">86.9</text>
+<text x="5" y="477" text-anchor="start" fill="#162533" font-size="32" font-weight="400" font-style="normal">Gap</text>
+<circle cx="587.98501" cy="459" r="5.6" fill="#214f76" stroke="#214f76" stroke-width="2.6"/>
+<circle cx="554.17436" cy="473" r="5.6" fill="white" stroke="#214f76" stroke-width="2.6"/>
+<circle cx="580.74646" cy="487" r="5.6" fill="#214f76" stroke="#214f76" stroke-width="2.6"/>
+<circle cx="567.23204" cy="459" r="5.6" fill="white" stroke="#214f76" stroke-width="2.6"/>
+<circle cx="572.49644" cy="445" r="5.6" fill="#214f76" stroke="#214f76" stroke-width="2.6"/>
+<circle cx="586.54714" cy="473" r="5.6" fill="white" stroke="#214f76" stroke-width="2.6"/>
+<text x="1082" y="477" text-anchor="end" fill="#162533" font-size="32" font-weight="700" font-style="normal">+14.2</text>
+<text x="1194" y="477" text-anchor="end" fill="#162533" font-size="31" font-weight="400" font-style="normal">83.9</text>
+<circle cx="260" cy="572" r="8" fill="#214f76" stroke="#214f76" stroke-width="2.6"/>
+<text x="281" y="582" text-anchor="start" fill="#162533" font-size="30" font-weight="400" font-style="normal">AABB first</text>
+<circle cx="530" cy="572" r="8" fill="white" stroke="#214f76" stroke-width="2.6"/>
+<text x="551" y="582" text-anchor="start" fill="#162533" font-size="30" font-weight="400" font-style="normal">Hybrid first</text>
+<text x="1180" y="582" text-anchor="end" fill="#0a685f" font-size="30" font-weight="400" font-style="italic">Positive favors Hybrid</text>
+</g></svg>

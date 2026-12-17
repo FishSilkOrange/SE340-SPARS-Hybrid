@@ -1,0 +1,7 @@
+2026-12-16T12:08:25+08:00
+4c297d413ee09f899d6819eb000184761f72cd479ab5980718904abfee5dbc57  spars-hybrid-x86_64-debug.apk
+strategy=Hybrid
+Physical size: 2076x2152
+0-3
+Display 4619827259835644672 (HWC display 0): port=0 pnpId=GGL displayName="EMU_display_0"
+Display 4619827551948147201 (HWC display 1): port=1 pnpId=GGL displayName="EMU_display_1"

@@ -1,0 +1,726 @@
+--- a/Spars/prf/app/build.gradle
++++ b/Spars/prf/app/build.gradle
+@@ -46,6 +46,7 @@
+         }
+     }
+     buildTypes.release.minifyEnabled = false
++    buildTypes.release.signingConfig = signingConfigs.debug
+     buildFeatures.prefab  = true
+ }
+ 
+--- a/Spars/prf/app/src/main/cpp/VulkanMain.cpp
++++ b/Spars/prf/app/src/main/cpp/VulkanMain.cpp
+@@ -56,10 +56,68 @@
+ #include <cstdlib>
+ #include <chrono>
+ #include <android/trace.h>
++#include <android/log.h>
++#include <jni.h>
++#include <atomic>
++#include <sstream>
++
++namespace {
++const char *const scenes[] = {"desktop-X5","desktop-XT","shopping-X5","shopping-XT",
++                              "separate","overlap","hole"};
++std::atomic<unsigned> chosen{0};
++std::atomic<bool> chooseHybrid{false};
++const char *currentScene = nullptr;
++const char *strategy = nullptr;
++using Ns = long long;
++constexpr Ns SECOND = 1000000000LL;
++Ns clockNs() {
++    return std::chrono::duration_cast<std::chrono::nanoseconds>(
++        std::chrono::steady_clock::now().time_since_epoch()).count();
++}
++struct Sample { Ns start, elapsed; unsigned early, releasedEarly; };
++std::vector<Sample> samples;
++Ns firstStart = 0, measureStart = 0;
++unsigned generation = 0, taskCount = 0, warm = 0;
++bool finished = false;
++void exportSamples(Ns elapsed) {
++    // No logging, formatting or IPC during the timed segment.
++    for (size_t i=0; i<samples.size(); i+=12) {
++        std::ostringstream s;
++        s << "{\"event\":\"batch\",\"offset\":" << i << ",\"rows\":[";
++        for (size_t j=i; j<samples.size() && j<i+12; ++j) {
++            const Sample &r = samples[j];
++            if (j != i) s << ",";
++            s << "[" << r.start << "," << r.elapsed << "," << r.early << "," << r.releasedEarly << "]";
++        }
++        s << "]}";
++        __android_log_print(ANDROID_LOG_INFO, "SPARS_P6", "%s", s.str().c_str());
++    }
++    __android_log_print(ANDROID_LOG_INFO,"SPARS_P6",
++        R"({"event":"done","scene":"%s","strategy":"%s","tasks":%u,"warm_frames":%u,"warm_ns":%lld,)"
++        R"("frames":%zu,"measure_ns":%lld,"status":"ok"})",
++        currentScene,strategy,taskCount,warm,measureStart-firstStart,samples.size(),elapsed);
++    finished = true;
++}
++}
++
++// Run before GameActivity starts its native thread. Only constants enter a path.
++extern "C" JNIEXPORT void JNICALL
++Java_com_android_prf_MainActivity_setScene(JNIEnv *env, jclass, jstring name, jboolean hybrid) {
++    chooseHybrid.store(hybrid == JNI_TRUE);
++    chosen.store(0);
++    if (!name) return;
++    const char *key = env->GetStringUTFChars(name, nullptr);
++    if (!key) return;
++    for (unsigned i = 0; i < sizeof(scenes)/sizeof(*scenes); ++i) {
++        if (std::strcmp(key, scenes[i]) == 0) chosen.store(i);
++    }
++    env->ReleaseStringUTFChars(name, key);
++}
+ 
+ VulkanDeviceInfo deviceInfo;
+ VulkanSwapchainInfo swapchainInfo;
+ VulkanRenderInfo renderInfo;
++VkCommandPool uploadPool = VK_NULL_HANDLE;
+ 
+ RenderWorkerPool renderWorkerPool;
+ 
+@@ -68,6 +126,36 @@
+ uint64_t frameIndex = 0; // TODO: 移入vsync
+ 
+ 
++// Generate original commands. IDs and batches still come from DrawTaskList.
++RenderNode *validationTree(const std::string &name) {
++    auto *root = new RenderNode(nullptr,0,0,0,1940,1750);
++    Paint blue, red, orange;
++    blue.setColor(0xff2060e0);
++    red.setColor(name == "alpha" ? 0x80e02040 : 0xffe02040);
++    orange.setColor(0xffff9620);
++    for (int x : {260,1300}) {
++        Rect r = Rect::MakeXYWH(x,700,400,400);
++        root->addDrawCmd(std::make_shared<RectDrawCmd>(blue,r));
++    }
++    if (name == "multi") {
++        auto mid = RRect::MakeXYWHR(780,730,400,340,40);
++        root->addDrawCmd(std::make_shared<RRectDrawCmd>(orange,mid));
++    }
++    if (name == "alpha") {
++        auto front = RRect::MakeXYWHR(510,750,300,300,40);
++        root->addDrawCmd(std::make_shared<RRectDrawCmd>(red,front));
++    } else if (name == "text") {
++        auto label = Text::MakeText(845,825,90,"ABC","/system/fonts/DroidSans.ttf");
++        root->addDrawCmd(std::make_shared<TextDrawCmd>(red,label));
++    } else {
++        float left = name == "overlap" ? 510 : name == "contact" ? 660 :
++                     name == "tiny" ? 661 : name == "margin2" ? 662 : 830;
++        auto front = Circle::MakeXYR(left+150, name == "separate" ? 1400 : 900, 150);
++        root->addDrawCmd(std::make_shared<CircleDrawCmd>(red,front));
++    }
++    return root;
++}
++
+ RenderNode *testRenderTree() {
+     /* 根节点 */
+     RenderNode *rootNode = new RenderNode(nullptr, 0, 0, 0, 1000, 2000);
+@@ -169,7 +257,9 @@
+ // ============================ 以下为2d引擎资源管理 ============================
+ 
+     // 初始化2D引擎绘制接口类
+-    Engine2D::init(app, &deviceInfo, &swapchainInfo, &renderInfo);
++    // Uploads may run while the collector is recording the main command buffer.
++    uploadPool = getCommandPool(deviceInfo.device_, deviceInfo.queueFamilyIndex_);
++    Engine2D::init(app, &deviceInfo, &swapchainInfo, &renderInfo, uploadPool);
+ 
+ 
+ // ============================ 以下为渲染线程管理 ==============================
+@@ -179,22 +269,24 @@
+ // ============================ 以下为所需绘制内容 ==============================
+     TreeParser treeParser;
+     int32_t width, height;
+-    rootNode = treeParser.parse(app, RS_TREE_PATH, width, height, &animationsList);
++    currentScene = scenes[chosen.load()];
++    const bool hybrid = chooseHybrid.load();
++    strategy = hybrid ? "Hybrid" : "AABB";
++    renderWorkerPool.setHybrid(hybrid);
++    if (generation || finished) std::abort(); // Never combine distinct surfaces in one run.
++    samples.reserve(8192);
++    std::srand(340);
++    rootNode = chosen.load() >= 4 ? validationTree(currentScene) : treeParser.parse(app, std::string("RSTree/") + currentScene + ".txt", width, height, &animationsList);
+ //    rootNode = testRenderTree();
+ //    LOGI("%s", rootNode->dumpTree().c_str());
+ 
+     deviceInfo.initialized_ = true;
+ 
+-    cpu_set_t cpuset;
+-    CPU_ZERO(&cpuset);          // 清空所有核心的标志位
+-    CPU_SET(MAINTHREAD_CORE, &cpuset);  // 设置核心 ID，例如将线程绑定到核心 1
+-
+-    int result = sched_setaffinity(0, sizeof(cpu_set_t), &cpuset);  // 设置亲和性
+-    if (result != 0) {
+-        LOGE("fail to set affinity %d!", MAINTHREAD_CORE);
+-    } else {
+-        LOGI("binds to core %d", MAINTHREAD_CORE);
+-    }
++    // Let the emulator schedule all threads without device-specific pinning.
++    __android_log_print(ANDROID_LOG_INFO, "SPARS_P6",
++        R"({"event":"start","scene":"%s","strategy":"%s","workers":%d,"window":%d,"warmup":5,"measure":20,"margin":2,"seed":340,"width":%u,"height":%u})",
++        currentScene, strategy, RENDER_THREAD_COUNT, MAX_COLLECT_REORDER,
++        swapchainInfo.displaySize_.width, swapchainInfo.displaySize_.height);
+ 
+     return true;
+ }
+@@ -221,6 +313,7 @@
+ 
+     Engine2D::del(); // 删除Engine2D维护的BufferManager和PipelineManager和ImageManager
+ 
++    vkDestroyCommandPool(deviceInfo.device_, uploadPool, nullptr);
+     vkDestroyDevice(deviceInfo.device_, nullptr);
+     vkDestroyInstance(deviceInfo.instance_, nullptr);
+ 
+@@ -229,6 +322,8 @@
+ 
+ // Draw one frame
+ bool VulkanDrawFrame(android_app *app) {
++    if (finished) return true;
++    ++generation;
+ 
+     ATrace_beginSection("MyVulkanDrawFrame");
+ 
+@@ -241,29 +336,19 @@
+     CALL_VK(vkResetFences(deviceInfo.device_, 1, &renderInfo.renderFinishedFence_));
+ 
+     ATrace_beginSection("EndToEndDuration");
+-    // 动画
+-    ATrace_beginSection("animate");
+-    VSyncInfo vSyncInfo = { // TODO: 后续接入vsync
+-            .frameIndex = frameIndex++,
+-            .vsyncTS = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::high_resolution_clock::now().time_since_epoch()).count() // now
+-    };
+-
+-    if (animationsList.animateAll(vSyncInfo)) { // 执行动画
+-       animationsList.updateTree(rootNode);  // 迭代整棵树修改子节点
+-    }
+-
+-    ATrace_endSection();
+-
+-
++    const Ns beginNs = clockNs();
++    // Fixed trees and seed as in Phase 5. No wall-clock animation.
+     // 生成DrawTaskContainer数据结构
+     ATrace_beginSection("generateDrawTask");
+     DrawTaskList drawTaskList;
+     drawTaskList.generateFromRenderTree(rootNode);
++    for (unsigned i=0; i<drawTaskList.getTaskNum(); ++i)
++        drawTaskList.getDrawTask(i)->generation = generation;
+     ATrace_endSection();
+ 
+     // 填写绘制命令
+     // 首先，重置该帧在上次轮转时使用的资源
+-    vkResetCommandBuffer(renderInfo.cmdBuffer_[nextIndex], 0);
++    CALL_VK(vkResetCommandBuffer(renderInfo.cmdBuffer_[nextIndex], 0));
+     Engine2D::resetFrame(nextIndex);
+ 
+     // 渲染（生成VkCommandBuffer）
+@@ -282,6 +367,7 @@
+             .signalSemaphoreCount = 0,
+             .pSignalSemaphores = nullptr};
+     CALL_VK(vkQueueSubmit(deviceInfo.queue_, 1, &submit_info, renderInfo.renderFinishedFence_));
++    const Ns endNs = clockNs();
+     ATrace_endSection();
+ 
+     // Wait timeout set to 1 second
+@@ -301,9 +387,28 @@
+             .pImageIndices = &nextIndex,
+             .pResults = &result,
+     };
+-    vkQueuePresentKHR(deviceInfo.queue_, &presentInfo);
++    const VkResult present = vkQueuePresentKHR(deviceInfo.queue_, &presentInfo);
+     ATrace_endSection();
+ 
+     ATrace_endSection();
++    const auto &q = renderWorkerPool.stats();
++    if (!firstStart) {
++        firstStart = beginNs;
++        taskCount = drawTaskList.getTaskNum();
++    }
++    if (present != VK_SUCCESS || result != VK_SUCCESS || !q.complete() ||
++        !taskCount || drawTaskList.getTaskNum() != taskCount || endNs <= beginNs) {
++        __android_log_print(ANDROID_LOG_ERROR,"SPARS_P6","bad frame %u",generation);
++        std::abort();
++    }
++    if (beginNs-firstStart < 5*SECOND) {
++        ++warm;
++    } else {
++        if (!measureStart) measureStart = beginNs;
++        if (beginNs-measureStart < 20*SECOND)
++            samples.push_back({beginNs-measureStart,endNs-beginNs,q.early,q.releasedEarly});
++        const Ns elapsed = clockNs()-measureStart;
++        if (elapsed >= 20*SECOND) exportSamples(elapsed);
++    }
+     return true;
+ }
+--- a/Spars/prf/app/src/main/cpp/config.h
++++ b/Spars/prf/app/src/main/cpp/config.h
+@@ -2,7 +2,7 @@
+ #define PRF_CONFIG_H
+ 
+ #define RS_TREE_PATH "RSTree/services-X5.txt"
+-#define RENDER_THREAD_COUNT 5
++#define RENDER_THREAD_COUNT 3
+ #define DIVIDE_BY 1.6
+ #define MAINTHREAD_CORE 9
+ 
+--- a/Spars/prf/app/src/main/cpp/CMakeLists.txt
++++ b/Spars/prf/app/src/main/cpp/CMakeLists.txt
+@@ -71,3 +71,6 @@
+     log
+     android
+     freetype)
++
++# Preserve upstream error assertions, particularly CALL_VK, under release optimization.
++target_compile_options(${CMAKE_PROJECT_NAME} PRIVATE -O2 -UNDEBUG)
+--- a/Spars/prf/app/src/main/cpp/engine2d/Engine2D.cpp
++++ b/Spars/prf/app/src/main/cpp/engine2d/Engine2D.cpp
+@@ -20,7 +20,7 @@
+ VulkanSwapchainInfo *Engine2D::swapchainInfo_;
+ VulkanRenderInfo *Engine2D::renderInfo_;
+ 
+-void Engine2D::init(android_app *androidAppCtx, VulkanDeviceInfo* deviceInfo, VulkanSwapchainInfo* swapchainInfo, VulkanRenderInfo* renderInfo) {
++void Engine2D::init(android_app *androidAppCtx, VulkanDeviceInfo* deviceInfo, VulkanSwapchainInfo* swapchainInfo, VulkanRenderInfo* renderInfo, VkCommandPool uploadPool) {
+ 
+     androidAppCtx_ = androidAppCtx;
+     deviceInfo_ = deviceInfo;
+@@ -35,10 +35,10 @@
+     pipelineManager_ = new PipelineManager(deviceInfo->device_);
+ 
+     // 维护所有的VkImage
+-    imageManager_ = new ImageManager(androidAppCtx, deviceInfo->device_, deviceInfo->physicalDevice_, renderInfo->cmdPool_, deviceInfo_->queue_);
++    imageManager_ = new ImageManager(androidAppCtx, deviceInfo->device_, deviceInfo->physicalDevice_, uploadPool, deviceInfo_->queue_);
+ 
+     // 维护所有的字体atlas
+-    glyphManager_ = new GlyphManager(androidAppCtx, deviceInfo->device_, deviceInfo->physicalDevice_, renderInfo->cmdPool_, deviceInfo_->queue_);
++    glyphManager_ = new GlyphManager(androidAppCtx, deviceInfo->device_, deviceInfo->physicalDevice_, uploadPool, deviceInfo_->queue_);
+ 
+     // 维护所有sampler相关的descriptor
+     samplerDescriptorManager_ = new SamplerDescriptorManager(deviceInfo->device_);
+@@ -68,7 +68,7 @@
+ //  indexBufferManager_->dump();
+ }
+ 
+-DrawResource Engine2D::drawRects(std::vector<Rect> &rects, std::vector<Paint> &paints) {
++DrawResource Engine2D::drawRects(const std::vector<Rect> &rects, std::vector<Paint> &paints) {
+ 
+     // 检查
+     if (rects.size() != paints.size()) {
+@@ -233,7 +233,7 @@
+     return drawResource;
+ }
+ 
+-DrawResource Engine2D::drawCircles(std::vector<Circle> &circles, std::vector<Paint> &paints) {
++DrawResource Engine2D::drawCircles(const std::vector<Circle> &circles, std::vector<Paint> &paints) {
+ 
+     // 检查
+     if (circles.size() != paints.size()) {
+@@ -440,7 +440,7 @@
+     return drawResource;
+ }
+ 
+-DrawResource Engine2D::drawRRects(std::vector<RRect> &rrects, std::vector<Paint> &paints) {
++DrawResource Engine2D::drawRRects(const std::vector<RRect> &rrects, std::vector<Paint> &paints) {
+ 
+     // 检查
+     if (rrects.size() != paints.size()) {
+--- a/Spars/prf/app/src/main/cpp/engine2d/Engine2D.h
++++ b/Spars/prf/app/src/main/cpp/engine2d/Engine2D.h
+@@ -26,7 +26,7 @@
+  * 该类函数的调用位于工作线程 */
+ class Engine2D {
+ public:
+-    static void init(android_app *androidAppCtx, VulkanDeviceInfo* deviceInfo, VulkanSwapchainInfo* swapchainInfo, VulkanRenderInfo* renderInfo); // 创建
++    static void init(android_app *androidAppCtx, VulkanDeviceInfo* deviceInfo, VulkanSwapchainInfo* swapchainInfo, VulkanRenderInfo* renderInfo, VkCommandPool uploadPool); // 创建
+     static void del(); // 删除
+ 
+     static void resetFrame(uint32_t frameIndex); // 每帧开始时，重置上一次轮转的资源
+@@ -37,7 +37,7 @@
+      * @param paints 绘制样式，与rects一一对应
+      * @return 已生成的资源 TODO: 改为unique_pointer
+      */
+-    static DrawResource drawRects(std::vector<Rect> &rects, std::vector<Paint> &paints);
++    static DrawResource drawRects(const std::vector<Rect> &rects, std::vector<Paint> &paints);
+ 
+     /**
+      * 绘制一系列的圆形
+@@ -45,7 +45,7 @@
+      * @param paints 绘制样式，与circles一一对应
+      * @return 已生成的资源 TODO: 改为unique_pointer
+      */
+-    static DrawResource drawCircles(std::vector<Circle> &circles, std::vector<Paint> &paints);
++    static DrawResource drawCircles(const std::vector<Circle> &circles, std::vector<Paint> &paints);
+ 
+     /**
+     * 绘制一张矩形图片
+@@ -69,7 +69,7 @@
+      * @param paints 绘制样式，与rrects一一对应
+      * @return 已生成的资源 TODO: 改为unique_pointer
+      */
+-    static DrawResource drawRRects(std::vector<RRect> &rrects, std::vector<Paint> &paints);
++    static DrawResource drawRRects(const std::vector<RRect> &rrects, std::vector<Paint> &paints);
+ 
+ private:
+     static uint32_t frameIndex_; // 当前正在绘制的轮转帧
+--- a/Spars/prf/app/src/main/cpp/engine2d/DrawTask.h
++++ b/Spars/prf/app/src/main/cpp/engine2d/DrawTask.h
+@@ -6,6 +6,7 @@
+ #define PRF_DRAWTASK_H
+ 
+ #include <cstdint>
++#include <cmath>
+ #include <string>
+ #include <vector>
+ 
+@@ -44,6 +45,7 @@
+ private:
+     uint32_t taskId_; // TODO: 当前收集者按照taskId_的顺序线性收集
+ public:
++    uint32_t generation = 0;
+     DrawTask(uint32_t taskId, Rect &boundingBox);
+     uint32_t getTaskId();
+     std::string getTypeName();
+@@ -53,6 +55,9 @@
+     virtual DrawResource draw() = 0;
+ 
+     // 该任务的绘制范围，为了合批和乱序插入
++    // Reuse the renderer's absolute geometry. Zero disables refinement, e.g. text.
++    virtual size_t memberCount() const { return 0; }
++    virtual Rect memberBounds(size_t) const { return boundingBox_; }
+     Rect boundingBox_; // TODO: public for convenience
+ 
+     /**
+@@ -70,6 +75,8 @@
+     std::vector<Rect> rects_;
+     std::vector<Paint> paints_;
+ public:
++    size_t memberCount() const override { return rects_.size(); }
++    Rect memberBounds(size_t i) const override { return rects_[i]; }
+     RectsDrawTask(uint32_t taskId, Rect &boundingBox, std::vector<Rect> &rects, std::vector<Paint> &paints);
+     DrawTaskType getType() override;
+     DrawResource draw() override;
+@@ -84,6 +91,11 @@
+     std::vector<Circle> circles_;
+     std::vector<Paint> paints_;
+ public:
++    size_t memberCount() const override { return circles_.size(); }
++    Rect memberBounds(size_t i) const override {
++        const auto &c = circles_[i];
++        return Rect::MakeXYWH(c.x_-c.r_, c.y_-c.r_, 2*c.r_, 2*c.r_);
++    }
+     CirclesDrawTask(uint32_t taskId, Rect &boundingBox, std::vector<Circle> &circles, std::vector<Paint> &paints);
+     DrawTaskType getType() override;
+     DrawResource draw() override;
+@@ -98,6 +110,8 @@
+     Paint paint_;
+ public:
+     Image image_; // TODO: for convenience
++    // Single image: its task bounds already are its destination rectangle.
++    size_t memberCount() const override { return 1; }
+     ImageDrawTask(uint32_t taskId, Rect &boundingBox, Image &image, Paint &paint);
+     DrawTaskType getType() override;
+     DrawResource draw() override;
+@@ -126,6 +140,12 @@
+     std::vector<RRect> rrects_;
+     std::vector<Paint> paints_;
+ public:
++    size_t memberCount() const override { return rrects_.size(); }
++    Rect memberBounds(size_t i) const override {
++        const auto &r = rrects_[i];
++        if (!std::isfinite(r.r_) || r.r_ < 0) return Rect::MakeXYWH(0,0,0,0);
++        return Rect::MakeXYWH(r.x_, r.y_, r.w_, r.h_);
++    }
+     RRectsDrawTask(uint32_t taskId, Rect &boundingBox, std::vector<RRect> &rrects, std::vector<Paint> &paints);
+     DrawTaskType getType() override;
+     DrawResource draw() override;
+--- a/Spars/prf/app/src/main/cpp/engine2d/DrawResource.h
++++ b/Spars/prf/app/src/main/cpp/engine2d/DrawResource.h
+@@ -19,6 +19,7 @@
+ class DrawResource {
+ public:
+     uint32_t taskId_;
++    uint32_t generation = 0;
+     VulkanPipelineInfo pipelineInfo_;
+     VulkanBufferInfo vertexBufferInfo_;
+     VulkanBufferInfo indexBufferInfo_;
+--- a/Spars/prf/app/src/main/cpp/engine2d/ImageManager.cpp
++++ b/Spars/prf/app/src/main/cpp/engine2d/ImageManager.cpp
+@@ -218,7 +218,6 @@
+     return commandBuffer;
+ }
+ 
+-static std::mutex mtx; // TODO: 临时方案，将queueSubmit加锁避免多线程同时提交
+ // 结束记录、提交指令缓冲、并等待完成
+ void endSingleTimeCommands_helper(VkCommandBuffer commandBuffer, VkDevice device, VkCommandPool commandPool, VkQueue graphicsQueue)
+ {
+@@ -230,12 +229,7 @@
+     submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+     submitInfo.commandBufferCount = 1;
+     submitInfo.pCommandBuffers = &commandBuffer;
+-    {
+-        std::unique_lock lck(mtx);
+-        // TODO: 这里会出现多线程使用一个graphicsQueue提交指令，可能会有冲突，需单独拿出来管理
+-        vkQueueSubmit(graphicsQueue, 1, &submitInfo, VK_NULL_HANDLE);
+-    }
+-
++    vkQueueSubmit(graphicsQueue, 1, &submitInfo, VK_NULL_HANDLE);
+     vkQueueWaitIdle(graphicsQueue); // 等待 // TODO: 等待看样子是唯一办法？
+ 
+     // 传输完成，清除指令缓冲
+@@ -246,6 +240,7 @@
+ static void transitionImageLayout_helper(VkDevice device, VkCommandPool commandPool, VkQueue graphicsQueue, VkImage image, VkFormat format,
+                                          VkImageLayout oldLayout, VkImageLayout newLayout)
+ {
++    std::lock_guard<std::mutex> uploadLock(uploadMutex);
+     VkCommandBuffer commandBuffer = beginSingleTimeCommands_helper(device, commandPool);
+ 
+     VkImageMemoryBarrier barrier = {}; // 管线屏障，保障诸如图像在读取之前被写入（缓冲对象也有类似的）
+@@ -300,6 +295,7 @@
+ static void copyBufferToImage_helper(VkDevice device, VkCommandPool commandPool, VkQueue graphicsQueue,
+                                      VkBuffer buffer, VkImage image, uint32_t width, uint32_t height)
+ {
++    std::lock_guard<std::mutex> uploadLock(uploadMutex);
+     VkCommandBuffer commandBuffer = beginSingleTimeCommands_helper(device, commandPool);
+ 
+     // 指定将数据复制到图像那一部分
+--- a/Spars/prf/app/src/main/cpp/engine2d/ImageManager.h
++++ b/Spars/prf/app/src/main/cpp/engine2d/ImageManager.h
+@@ -10,6 +10,7 @@
+ #include <string>
+ #include <unordered_map>
+ #include <shared_mutex>
++#include <mutex>
+ #include <condition_variable>
+ 
+ #include "image/Image.h"
+@@ -67,7 +68,9 @@
+     VulkanImageInfo createTextureImageInfo(Image &image);
+ };
+ 
+-// TODO: 临时方案，该函数含有vkQueueSubmit，都用统一锁调用，避免多线程冲突
++// All image and glyph upload helpers hold this lock from allocation through free.
++// The main queue submits only after every draw resource has been collected.
++inline std::mutex uploadMutex;
+ void endSingleTimeCommands_helper(VkCommandBuffer commandBuffer, VkDevice device, VkCommandPool commandPool, VkQueue graphicsQueue);
+ 
+ #endif //PRF_IMAGEMANAGER_H
+--- a/Spars/prf/app/src/main/cpp/engine2d/GlyphManager.cpp
++++ b/Spars/prf/app/src/main/cpp/engine2d/GlyphManager.cpp
+@@ -249,6 +249,7 @@
+ static void transitionImageLayout_helper(VkDevice device, VkCommandPool commandPool, VkQueue graphicsQueue, VkImage image, VkFormat format,
+                                          VkImageLayout oldLayout, VkImageLayout newLayout)
+ {
++    std::lock_guard<std::mutex> uploadLock(uploadMutex);
+     VkCommandBuffer commandBuffer = beginSingleTimeCommands_helper(device, commandPool);
+ 
+     VkImageMemoryBarrier barrier = {}; // 管线屏障，保障诸如图像在读取之前被写入（缓冲对象也有类似的）
+@@ -303,6 +304,7 @@
+ static void copyBufferToImage_helper(VkDevice device, VkCommandPool commandPool, VkQueue graphicsQueue,
+                                      VkBuffer buffer, VkImage image, uint32_t width, uint32_t height)
+ {
++    std::lock_guard<std::mutex> uploadLock(uploadMutex);
+     VkCommandBuffer commandBuffer = beginSingleTimeCommands_helper(device, commandPool);
+ 
+     // 指定将数据复制到图像那一部分
+--- a/Spars/prf/app/src/main/cpp/renderWorker/RenderWorkerPool.cpp
++++ b/Spars/prf/app/src/main/cpp/renderWorker/RenderWorkerPool.cpp
+@@ -115,6 +115,7 @@
+ 
+         // 记录draw call
+         vkCmdDrawIndexed(renderInfo.cmdBuffer_[frameIndex], drawResource->indexCount_, 1, 0, 0, 0);
++        drcqOut_.recordSubmission(*drawResource);
+ 
+         //ATrace_endSection();
+     }
+--- a/Spars/prf/app/src/main/cpp/renderWorker/RenderWorkerPool.h
++++ b/Spars/prf/app/src/main/cpp/renderWorker/RenderWorkerPool.h
+@@ -30,6 +30,8 @@
+ public:
+     RenderWorkerPool();
+ 
++    void setHybrid(bool enabled) { drcqOut_.setHybrid(enabled); }
++    const DrawResourceCollectorQueue &stats() const { return drcqOut_; }
+     void init();
+     void start();
+     void join();
+--- a/Spars/prf/app/src/main/cpp/renderWorker/RenderWorkerThread.cpp
++++ b/Spars/prf/app/src/main/cpp/renderWorker/RenderWorkerThread.cpp
+@@ -14,7 +14,7 @@
+ #include <stdio.h>
+ 
+ 
+-int affinityArray[9] = {4, 6, 5, 7, 8, 0, 1, 2, 3};
++int affinityArray[9] = {-1, -1, -1, -1, -1, -1, -1, -1, -1};
+ 
+ // bind thread to specific cores
+ void set_thread_affinity(uint32_t worker_id) {
+@@ -92,6 +92,7 @@
+ 
+         // 返回数据
+         drawResource->taskId_ = drawTask->getTaskId();
++        drawResource->generation = drawTask->generation;
+         drcqOut_->produce(drawResource);
+ 
+         ATrace_endSection();
+--- a/Spars/prf/app/src/main/cpp/utils/DrawResourceCollectorQueue.cpp
++++ b/Spars/prf/app/src/main/cpp/utils/DrawResourceCollectorQueue.cpp
+@@ -3,6 +3,10 @@
+ //
+ 
+ #include "DrawResourceCollectorQueue.h"
++#include <cstdlib>
++#include <android/log.h>
++#include <cmath>
++#include <algorithm>
+ 
+ void DrawResourceCollectorQueue::reset(DrawTaskList *drawTaskList) // 调用时务必确保queue_为空
+ {
+@@ -20,12 +24,21 @@
+ 
+     drawTaskList_ = drawTaskList;
+     priorityReturned_ = 0;
++    seen_.assign(len, 0);
++    submitted_ = early = releasedEarly = 0;
++    generation_ = len ? drawTaskList->getDrawTask(0)->generation : 0;
+ }
+ 
+ void DrawResourceCollectorQueue::produce(const std::shared_ptr<DrawResource>& drawResource)
+ {
+     // 工作线程在插入过程中无锁
+     uint32_t taskId = drawResource->taskId_;
++    if (taskId >= drawResourceQueue_.size() || drawResource->generation != generation_) {
++        __android_log_print(ANDROID_LOG_ERROR, "SPARS_P6",
++            R"({"event":"invalid_producer","task":%u,"tasks":%zu})",
++            taskId, drawResourceQueue_.size());
++        std::abort(); // Never index out of bounds or report this as a valid frame.
++    }
+     drawResourceQueue_[taskId] = drawResource;
+     statusList_[taskId].store(DrawResourceStatus::RENDERED);
+     taskRendered_.fetch_add(1);
+@@ -67,15 +80,24 @@
+ 
+                     // 试图让该节点提前收集
+                     if (curr == DrawResourceStatus::RENDERED) {
+-                        bool canCollectNow = true;
+-                        for(Rect bbx : bbxs) {
+-                            if (isOverlap(bbx, drawTaskList_->getDrawTask(i)->boundingBox_)) {
+-                                canCollectNow = false;
+-                                break; // 一旦有重叠就不能提前收集
++                        bool canCollectNow = true, released = false;
++                        uint32_t j = priorityReturned_;
++                        for (Rect bbx : bbxs) {
++                            const auto before = j++;
++                            if (!isOverlap(bbx, drawTaskList_->getDrawTask(i)->boundingBox_)) continue;
++                            if (hybrid_ && canRelease(*drawTaskList_->getDrawTask(before),
++                                                      *drawTaskList_->getDrawTask(i))) {
++                                released = true;
++                                continue;
+                             }
++                            canCollectNow = false;
++                            break;
+                         }
+-                        // 可以提前
+                         if (canCollectNow) {
++                            if (i > priorityReturned_) {
++                                ++early;
++                                releasedEarly += released;
++                            }
+                             statusList_[i].store(DrawResourceStatus::COLLECTED);
+                             return drawResourceQueue_[i]; // 不必去管priorityReturned_
+                         } else {
+@@ -105,3 +127,55 @@
+     }
+ }
+ 
++
++namespace {
++bool valid(const Rect &r) {
++    // Express end points in screen coordinates and reject degenerate extents.
++    return std::isfinite(r.x_) && std::isfinite(r.y_) &&
++           std::isfinite(r.x_ + r.w_) && std::isfinite(r.y_ + r.h_) &&
++           r.x_ + r.w_ > r.x_ && r.y_ + r.h_ > r.y_;
++}
++bool known(DrawTask &task) {
++    switch (task.getType()) {
++        case RECTS_DRAWTASK: case CIRCLES_DRAWTASK:
++        case IMAGE_DRAWTASK: case RRECTS_DRAWTASK: break;
++        default: return false;
++    }
++    const Rect &box = task.boundingBox_;
++    const size_t n = task.memberCount();
++    if (!n || !valid(box)) return false;
++    for (size_t i = 0; i < n; ++i) {
++        const Rect r = task.memberBounds(i);
++        if (!valid(r) || r.x_ < box.x_ || r.y_ < box.y_ ||
++            r.x_ + r.w_ > box.x_ + box.w_ || r.y_ + r.h_ > box.y_ + box.h_) return false;
++    }
++    return true;
++}
++}
++
++bool DrawResourceCollectorQueue::canRelease(DrawTask &a, DrawTask &b) {
++    const auto m = a.memberCount(), n = b.memberCount();
++    if ((m <= 1 && n <= 1) || !known(a) || !known(b)) return false;
++    for (size_t i = 0; i < m; ++i) {
++        const Rect r = a.memberBounds(i);
++        // Same one-sided 2 px padding and half-open comparison as Phase 3.
++        const Rect padded = Rect::MakeXYWH(r.x_-2, r.y_-2, r.w_+4, r.h_+4);
++        if (!valid(padded) || !(padded.x_ < r.x_ && padded.y_ < r.y_ &&
++            padded.x_ + padded.w_ > r.x_ + r.w_ && padded.y_ + padded.h_ > r.y_ + r.h_))
++            return false;
++        for (size_t j = 0; j < n; ++j) {
++            if (isOverlap(padded, b.memberBounds(j))) return false;
++        }
++    }
++    return true;
++}
++
++void DrawResourceCollectorQueue::recordSubmission(const DrawResource &resource) {
++    const auto id = resource.taskId_;
++    if (id >= seen_.size() || seen_[id] || resource.generation != generation_) {
++        __android_log_print(ANDROID_LOG_ERROR, "SPARS_P6", "invalid submission %u", id);
++        std::abort();
++    }
++    seen_[id] = 1;
++    ++submitted_;
++}
+--- a/Spars/prf/app/src/main/cpp/utils/DrawResourceCollectorQueue.h
++++ b/Spars/prf/app/src/main/cpp/utils/DrawResourceCollectorQueue.h
+@@ -22,6 +22,11 @@
+ class DrawResourceCollectorQueue
+ {
+ private:
++    std::vector<uint8_t> seen_;
++    uint32_t generation_ = 0, submitted_ = 0;
++    bool hybrid_ = false;
++    bool canRelease(DrawTask &a, DrawTask &b);
++
+     std::vector<std::shared_ptr<DrawResource>> drawResourceQueue_;
+     std::atomic<DrawResourceStatus>* statusList_ = nullptr; // 与drawResourceQueue_一一对应，提前完成的会在此标记
+ 
+@@ -36,6 +41,10 @@
+ 
+ public:
+ 
++    void setHybrid(bool enabled) { hybrid_ = enabled; }
++    unsigned early = 0, releasedEarly = 0;
++    void recordSubmission(const DrawResource &resource);
++    bool complete() const { return submitted_ == seen_.size(); }
+     void reset(DrawTaskList *drawTaskList);
+ 
+     void produce(const std::shared_ptr<DrawResource>& drawResource);
+--- a/Spars/prf/app/src/main/java/com/android/prf/MainActivity.java
++++ b/Spars/prf/app/src/main/java/com/android/prf/MainActivity.java
+@@ -20,8 +20,12 @@
+ 
+ public class MainActivity extends GameActivity {
+ 
++    private static native void setScene(String scene, boolean hybrid);
++
+     @Override
+     protected void onCreate(Bundle savedInstanceState) {
++        setScene(getIntent().getStringExtra("scene"),
++                "Hybrid".equals(getIntent().getStringExtra("strategy")));
+         super.onCreate(savedInstanceState);
+         getWindow().setFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON,
+                 WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);

@@ -1,0 +1,27 @@
+{
+  "groups": [
+    "Serial1",
+    "Serial2",
+    "AABB",
+    "Hybrid"
+  ],
+  "scenes": [
+    "separate",
+    "hole",
+    "overlap",
+    "multi",
+    "contact",
+    "tiny",
+    "alpha",
+    "text",
+    "margin2",
+    "desktop-X5",
+    "shopping-X5",
+    "desktop-XT",
+    "shopping-XT"
+  ],
+  "runs": 52,
+  "frames": 312,
+  "comparisons": 39,
+  "errors": []
+}

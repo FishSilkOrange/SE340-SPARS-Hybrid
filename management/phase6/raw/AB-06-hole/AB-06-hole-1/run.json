@@ -1,0 +1,9 @@
+{
+  "mode": "AB",
+  "scene": "hole",
+  "order": "BA",
+  "pair_id": "AB-06-hole",
+  "run_id": "AB-06-hole-1",
+  "position": 1,
+  "strategy": "Hybrid"
+}

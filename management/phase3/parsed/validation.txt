@@ -1,0 +1,6 @@
+primary/desktop-X5/diagnostics.log | PID 2171 | 60 frames | present=0 | complete PNG | counts matched
+primary/desktop-XT/diagnostics.log | PID 3155 | 60 frames | present=0 | complete PNG | counts matched
+primary/shopping-X5/diagnostics.log | PID 2662 | 60 frames | present=0 | complete PNG | counts matched
+primary/shopping-XT/diagnostics.log | PID 3522 | 60 frames | present=0 | complete PNG | counts matched
+repeat/shopping-X5/diagnostics.log | PID 3776 | 60 frames | present=0 | complete PNG | counts matched
+repeat/shopping-XT/diagnostics.log | PID 3855 | 60 frames | present=0 | complete PNG | counts matched

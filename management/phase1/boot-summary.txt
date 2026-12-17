@@ -1,0 +1,9 @@
+INFO         | Android emulator version 37.1.11.0 (build_id 15917651) (CL:N/A)
+INFO         | Graphics backend: gfxstream
+INFO         | emuglConfig_init: vulkan_mode_selected:host gles_mode_selected:host
+INFO         | Selecting Vulkan device: NVIDIA GeForce RTX 5060 Laptop GPU, Version: 1.4.357
+INFO         |     guestVulkanMaxApiVersion: 1.3.0
+WHPX on Windows 10.0.26300 detected.
+Windows Hypervisor Platform accelerator is operational
+INFO         | Setting display: 0 configuration to: 2076x2152, dpi: 390x390 
+INFO         | Boot completed in 38527 ms

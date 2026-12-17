@@ -1,0 +1,9 @@
+{
+  "mode": "AB",
+  "scene": "shopping-XT",
+  "order": "BA",
+  "pair_id": "AB-01-shopping-XT",
+  "run_id": "AB-01-shopping-XT-2",
+  "position": 2,
+  "strategy": "AABB"
+}

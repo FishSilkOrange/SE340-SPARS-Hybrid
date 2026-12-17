@@ -1,0 +1,9 @@
+{
+  "mode": "AB",
+  "scene": "separate",
+  "order": "BA",
+  "pair_id": "AB-06-separate",
+  "run_id": "AB-06-separate-2",
+  "position": 2,
+  "strategy": "AABB"
+}

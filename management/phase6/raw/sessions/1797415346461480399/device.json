@@ -1,0 +1,14 @@
+{
+  "start": "2026-12-16T18:02:26+08:00",
+  "stage": "all",
+  "apk": "spars-timing-x86_64-release.apk",
+  "sha256": "19a3109e6b80c265cce01a8aa15cd3438251644e8b3c6552ae231f569edfa3df",
+  "api": 35,
+  "abi": "x86_64",
+  "state": 2,
+  "vcpu": 4,
+  "graphics": [
+    "GLES: Google (NVIDIA Corporation), Android Emulator OpenGL ES Translator (NVIDIA GeForce RTX 5060 Laptop GPU/PCIe/SSE2), OpenGL ES 3.1 (4.5.0 NVIDIA 621.40)"
+  ],
+  "display": "Physical size: 2076x2152"
+}

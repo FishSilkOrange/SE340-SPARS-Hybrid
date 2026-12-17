@@ -1,0 +1,9 @@
+{
+  "mode": "AB",
+  "scene": "desktop-XT",
+  "order": "AB",
+  "pair_id": "AB-03-desktop-XT",
+  "run_id": "AB-03-desktop-XT-1",
+  "position": 1,
+  "strategy": "AABB"
+}

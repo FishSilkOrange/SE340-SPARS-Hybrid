@@ -1,0 +1,18 @@
+2026-12-16T17:05:55+08:00
+SE340_Pixel_9_Pro_Fold_35
+boot
+1
+API
+35
+ABI
+x86_64
+posture
+2
+Physical size: 2076x2152
+Physical density: 390
+0-3
+MemTotal:        4013932 kB
+Display 4619827259835644672 (HWC display 0): port=0 pnpId=GGL displayName="EMU_display_0"
+Display 4619827551948147201 (HWC display 1): port=1 pnpId=GGL displayName="EMU_display_1"
+					"driverName" : "NVIDIA",
+				"deviceName" : "NVIDIA GeForce RTX 5060 Laptop GPU",

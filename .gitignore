@@ -1,0 +1,59 @@
+# Workstation files and IDE metadata
+.local/
+.idea/
+.vscode/
+*.iml
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# Local SDK configuration, dependencies and generated Android builds
+local.properties
+.gradle/
+.kotlin/
+.cxx/
+.externalNativeBuild/
+build/
+cmake-build-*/
+*.apk
+*.aab
+*.apks
+*.o
+*.so
+*.class
+*.dex
+*.zip
+/code/upstream/*
+!/code/upstream/LICENSE
+/code/experiment/
+
+# Signing credentials and machine-local secrets
+.env
+.env.*
+!.env.example
+key.properties
+keystore.properties
+signing.properties
+secrets.properties
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.pem
+*.key
+
+# Python environment and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local reruns. Keep the original CSV, JSON, log and PNG evidence tracked.
+/recomputed6/
+/new-timing-data/
+/new-analysis/

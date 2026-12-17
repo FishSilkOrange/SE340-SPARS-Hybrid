@@ -1,0 +1,7 @@
+Starting: Intent { cmp=com.android.prf/.MainActivity (has extras) }
+Status: ok
+LaunchState: COLD
+Activity: com.android.prf/.MainActivity
+TotalTime: 3142
+WaitTime: 3210
+Complete

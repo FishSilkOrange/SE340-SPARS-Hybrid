@@ -1,0 +1,11 @@
+					"driverName" : "NVIDIA",
+				"deviceName" : "NVIDIA GeForce RTX 5060 Laptop GPU",
+vkjson pipeline exit=0
+1
+Service SurfaceFlinger: found
+Display 4619827259835644672 (HWC display 0): port=0 pnpId=GGL displayName="EMU_display_0"
+Display 4619827551948147201 (HWC display 1): port=1 pnpId=GGL displayName="EMU_display_1"
+12-16 04:07:13.933  1654  1654 F libc    : Fatal signal 11 (SIGSEGV), code 2 (SEGV_ACCERR), fault addr 0x738bb8ae9e3c in tid 1654 (grep), pid 1654 (grep)
+12-16 04:07:14.342  1660  1660 F DEBUG   : Cmdline: grep -Ei ^GLES:|NVIDIA|RTX 5060|SwiftShader
+12-16 04:07:14.342  1660  1660 F DEBUG   : pid: 1654, tid: 1654, name: grep  >>> grep <<<
+12-16 04:07:14.343  1660  1660 F DEBUG   : signal 11 (SIGSEGV), code 2 (SEGV_ACCERR), fault addr 0x0000738bb8ae9e3c

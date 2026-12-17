@@ -1,0 +1,2 @@
+reference,test,pixels,errors,visible_pixels,visible_errors,outside_errors,diff
+Serial1/tiny,Serial1/margin2,4467552,600,4023288,600,0,sensitivity-tiny-margin2.png

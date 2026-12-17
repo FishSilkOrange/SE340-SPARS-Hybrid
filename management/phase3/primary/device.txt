@@ -1,0 +1,6 @@
+2026-12-16T11:58:22+08:00
+29e067d2ebbe8147615242ac85f0fbeed148c359858a405f78e5812ca91ef173  spars-observer-x86_64-debug.apk
+Physical size: 2076x2152
+0-3
+Display 4619827259835644672 (HWC display 0): port=0 pnpId=GGL displayName="EMU_display_0"
+Display 4619827551948147201 (HWC display 1): port=1 pnpId=GGL displayName="EMU_display_1"

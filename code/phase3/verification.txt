@@ -1,0 +1,22 @@
+Original clean checkout: 2127ad480d0466d1289c1386c6cf1eb761a85c37
+SPARS native library: ELF64 x86_64, 3071224 bytes
+Byte-identical RSTree files: 30
+Byte-identical Texture files: 265
+SPIR-V shaders validated for Vulkan 1.0: 10
+4-byte alignment verified
+package: name='com.android.prf' versionCode='272' versionName='1.1.0' compileSdkVersion='31' compileSdkVersionCodename='12'
+sdkVersion:'24'
+targetSdkVersion:'31'
+launchable-activity: name='com.android.prf.MainActivity'  label='' icon=''
+native-code: 'x86_64'
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+SHA-256: 29e067d2ebbe8147615242ac85f0fbeed148c359858a405f78e5812ca91ef173
+PASS - static APK checks only. Runtime, graphics and performance remain untested.
+Signer #1 certificate SHA-256 digest: 7c91e3182bdb46ca683b20d506220a1f89bb79bfe5eda1acb3592e29b4b4221c
+  3759: 000000000011bf60   208 FUNC    GLOBAL DEFAULT   14 Java_com_android_prf_MainActivity_setScene

@@ -1,0 +1,9 @@
+{
+  "mode": "AB",
+  "scene": "overlap",
+  "order": "AB",
+  "pair_id": "AB-04-overlap",
+  "run_id": "AB-04-overlap-1",
+  "position": 1,
+  "strategy": "AABB"
+}

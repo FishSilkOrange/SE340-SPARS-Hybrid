@@ -1,0 +1,1 @@
+    topResumedActivity=ActivityRecord{9defe8c u0 com.android.prf/.MainActivity t233}

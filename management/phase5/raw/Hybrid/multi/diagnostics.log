@@ -1,0 +1,16 @@
+--------- beginning of main
+{"event":"surface","x":0,"y":136,"w":2076,"h":2016,"left":0,"top":136,"right":2076,"bottom":2074}
+{"event":"start","scene":"multi","strategy":"Hybrid","workers":3,"window":3,"seed":340,"target":6,"margin":2,"width":2076,"height":2016}
+{"event":"frame","scene":"multi","strategy":"Hybrid","frame":1,"present":0,"tasks":3,"stale":0,"submitted":3,"missing":0,"duplicates":0,"invalid":0,"checks":3,"hits":3,"conflicts":3,"pending":2,"eligible":2,"member_checks":4,"max_product":2,"releases":2,"released":2,"pending_released":2,"early":1,"released_early":1,"pending_released_early":1}
+{"event":"frame","scene":"multi","strategy":"Hybrid","frame":2,"present":0,"tasks":3,"stale":0,"submitted":3,"missing":0,"duplicates":0,"invalid":0,"checks":0,"hits":0,"conflicts":0,"pending":0,"eligible":0,"member_checks":0,"max_product":0,"releases":0,"released":0,"pending_released":0,"early":0,"released_early":0,"pending_released_early":0}
+{"event":"frame","scene":"multi","strategy":"Hybrid","frame":3,"present":0,"tasks":3,"stale":0,"submitted":3,"missing":0,"duplicates":0,"invalid":0,"checks":1,"hits":1,"conflicts":1,"pending":1,"eligible":0,"member_checks":0,"max_product":0,"releases":0,"released":0,"pending_released":0,"early":0,"released_early":0,"pending_released_early":0}
+{"event":"frame","scene":"multi","strategy":"Hybrid","frame":4,"present":0,"tasks":3,"stale":0,"submitted":3,"missing":0,"duplicates":0,"invalid":0,"checks":0,"hits":0,"conflicts":0,"pending":0,"eligible":0,"member_checks":0,"max_product":0,"releases":0,"released":0,"pending_released":0,"early":0,"released_early":0,"pending_released_early":0}
+{"event":"frame","scene":"multi","strategy":"Hybrid","frame":5,"present":0,"tasks":3,"stale":0,"submitted":3,"missing":0,"duplicates":0,"invalid":0,"checks":0,"hits":0,"conflicts":0,"pending":0,"eligible":0,"member_checks":0,"max_product":0,"releases":0,"released":0,"pending_released":0,"early":0,"released_early":0,"pending_released_early":0}
+{"event":"geometry","id":0,"type":0,"box":[260,700,1440,400],"members":[[260,700,400,400],[1300,700,400,400]]}
+{"event":"geometry","id":1,"type":4,"box":[780,730,400,340],"members":[[780,730,400,340]]}
+{"event":"geometry","id":2,"type":1,"box":[830,750,300,300],"members":[[830,750,300,300]]}
+{"event":"gate","frame":6,"ns":12333200,"why":"tested"}
+{"event":"submit","offset":0,"rows":[[0,6,2,13014500,13100300,13147900,13449400,0,260,700,1440,400],[1,6,0,24005200,24110800,24139200,24460600,4,780,730,400,340],[2,6,1,8568400,8672900,8710300,24484900,1,830,750,300,300]]}
+{"event":"test","offset":0,"rows":[[0,2,1,1,1,12256100],[1,2,1,1,0,12296900],[1,2,1,1,0,13553000]]}
+{"event":"frame","scene":"multi","strategy":"Hybrid","frame":6,"present":0,"tasks":3,"stale":0,"submitted":3,"missing":0,"duplicates":0,"invalid":0,"checks":3,"hits":3,"conflicts":2,"pending":2,"eligible":1,"member_checks":2,"max_product":2,"releases":1,"released":1,"pending_released":1,"early":0,"released_early":0,"pending_released_early":0}
+{"event":"done","scene":"multi","strategy":"Hybrid","frame":6,"idle":0}

@@ -1,0 +1,7 @@
+run_id,source,scene,frames,tasks,batches,members,windows,visited,ready,checks,pairs,hits,conflicts,eligible,candidates,early,member_checks,pending,pending_candidates,candidate_tasks,releasable,pending_releasable,extra_checks,extra_members,collected_only,collected_only_candidates,max_batch,max_product,candidate_frames,candidate_ratio,pending_ratio
+1,primary/desktop-X5/diagnostics.log,desktop-X5,60,6180,780,8520,122,78,65,94,89,11,7,0,0,58,0,7,0,0,0,0,0,0,0,0,5,0,0,0.0,0.0
+2,primary/desktop-XT/diagnostics.log,desktop-XT,60,8580,1080,11820,380,232,207,320,292,51,32,0,0,175,0,23,0,0,0,0,0,0,9,0,5,0,0,0.0,0.0
+3,primary/shopping-X5/diagnostics.log,shopping-X5,60,6840,1380,9840,143,91,80,123,102,49,30,12,3,50,24,24,3,3,3,3,1,6,6,0,9,6,3,0.1,0.125
+4,primary/shopping-XT/diagnostics.log,shopping-XT,60,7860,1740,11640,229,161,140,220,179,101,68,26,7,72,41,53,6,7,7,6,0,0,15,1,12,6,7,0.10294117647058823,0.11320754716981132
+5,repeat/shopping-X5/diagnostics.log,shopping-X5,60,6840,1380,9840,250,162,147,257,183,147,88,42,13,59,82,70,11,13,13,11,0,0,18,2,9,6,11,0.14772727272727273,0.15714285714285714
+6,repeat/shopping-XT/diagnostics.log,shopping-XT,60,7860,1740,11640,466,333,269,440,344,205,126,41,13,143,77,104,12,13,13,12,1,0,22,1,12,6,12,0.10317460317460317,0.11538461538461539

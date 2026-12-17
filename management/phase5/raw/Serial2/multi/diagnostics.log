@@ -1,0 +1,15 @@
+--------- beginning of main
+{"event":"surface","x":0,"y":136,"w":2076,"h":2016,"left":0,"top":136,"right":2076,"bottom":2074}
+{"event":"start","scene":"multi","strategy":"Serial","workers":3,"window":3,"seed":340,"target":6,"margin":2,"width":2076,"height":2016}
+{"event":"frame","scene":"multi","strategy":"Serial","frame":1,"present":0,"tasks":3,"stale":0,"submitted":3,"missing":0,"duplicates":0,"invalid":0,"checks":0,"hits":0,"conflicts":0,"pending":0,"eligible":0,"member_checks":0,"max_product":0,"releases":0,"released":0,"pending_released":0,"early":0,"released_early":0,"pending_released_early":0}
+{"event":"frame","scene":"multi","strategy":"Serial","frame":2,"present":0,"tasks":3,"stale":0,"submitted":3,"missing":0,"duplicates":0,"invalid":0,"checks":0,"hits":0,"conflicts":0,"pending":0,"eligible":0,"member_checks":0,"max_product":0,"releases":0,"released":0,"pending_released":0,"early":0,"released_early":0,"pending_released_early":0}
+{"event":"frame","scene":"multi","strategy":"Serial","frame":3,"present":0,"tasks":3,"stale":0,"submitted":3,"missing":0,"duplicates":0,"invalid":0,"checks":0,"hits":0,"conflicts":0,"pending":0,"eligible":0,"member_checks":0,"max_product":0,"releases":0,"released":0,"pending_released":0,"early":0,"released_early":0,"pending_released_early":0}
+{"event":"frame","scene":"multi","strategy":"Serial","frame":4,"present":0,"tasks":3,"stale":0,"submitted":3,"missing":0,"duplicates":0,"invalid":0,"checks":0,"hits":0,"conflicts":0,"pending":0,"eligible":0,"member_checks":0,"max_product":0,"releases":0,"released":0,"pending_released":0,"early":0,"released_early":0,"pending_released_early":0}
+{"event":"frame","scene":"multi","strategy":"Serial","frame":5,"present":0,"tasks":3,"stale":0,"submitted":3,"missing":0,"duplicates":0,"invalid":0,"checks":0,"hits":0,"conflicts":0,"pending":0,"eligible":0,"member_checks":0,"max_product":0,"releases":0,"released":0,"pending_released":0,"early":0,"released_early":0,"pending_released_early":0}
+{"event":"geometry","id":0,"type":0,"box":[260,700,1440,400],"members":[[260,700,400,400],[1300,700,400,400]]}
+{"event":"geometry","id":1,"type":4,"box":[780,730,400,340],"members":[[780,730,400,340]]}
+{"event":"geometry","id":2,"type":1,"box":[830,750,300,300],"members":[[830,750,300,300]]}
+{"event":"gate","frame":6,"ns":2110600,"why":"published"}
+{"event":"submit","offset":0,"rows":[[0,6,0,2688700,2741100,2765600,3490600,0,260,700,1440,400],[1,6,1,2741100,3009800,3032800,3653900,4,780,730,400,340],[2,6,2,405300,508600,591300,3713700,1,830,750,300,300]]}
+{"event":"frame","scene":"multi","strategy":"Serial","frame":6,"present":0,"tasks":3,"stale":0,"submitted":3,"missing":0,"duplicates":0,"invalid":0,"checks":0,"hits":0,"conflicts":0,"pending":0,"eligible":0,"member_checks":0,"max_product":0,"releases":0,"released":0,"pending_released":0,"early":0,"released_early":0,"pending_released_early":0}
+{"event":"done","scene":"multi","strategy":"Serial","frame":6,"idle":0}

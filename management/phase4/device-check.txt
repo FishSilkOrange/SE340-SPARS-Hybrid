@@ -1,0 +1,18 @@
+boot
+1
+api
+35
+abi
+x86_64
+posture
+2
+Physical size: 2076x2152
+Physical density: 390
+cpu
+0-3
+MemTotal:        4013928 kB
+feature:android.hardware.vulkan.compute
+feature:android.hardware.vulkan.level=1
+feature:android.hardware.vulkan.version=4206592
+feature:android.software.vulkan.deqp.level=132645633
+ ------------RE GLES------------

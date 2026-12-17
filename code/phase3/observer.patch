@@ -1,0 +1,345 @@
+--- a/Spars/prf/app/src/main/cpp/VulkanMain.cpp
++++ b/Spars/prf/app/src/main/cpp/VulkanMain.cpp
+@@ -56,6 +56,30 @@
+ #include <cstdlib>
+ #include <chrono>
+ #include <android/trace.h>
++#include <android/log.h>
++#include <jni.h>
++#include <atomic>
++
++namespace {
++const char *const scenes[] = {"services-X5", "services-XT", "desktop-X5",
++                              "desktop-XT", "shopping-X5", "shopping-XT"};
++std::atomic<unsigned> chosen{0};
++const char *currentScene = nullptr;
++unsigned sampledFrame = 0;
++}
++
++// Run before GameActivity starts its native thread. Only constants enter a path.
++extern "C" JNIEXPORT void JNICALL
++Java_com_android_prf_MainActivity_setScene(JNIEnv *env, jclass, jstring name) {
++    chosen.store(0);
++    if (!name) return;
++    const char *key = env->GetStringUTFChars(name, nullptr);
++    if (!key) return;
++    for (unsigned i = 0; i < sizeof(scenes)/sizeof(*scenes); ++i) {
++        if (std::strcmp(key, scenes[i]) == 0) chosen.store(i);
++    }
++    env->ReleaseStringUTFChars(name, key);
++}
+ 
+ VulkanDeviceInfo deviceInfo;
+ VulkanSwapchainInfo swapchainInfo;
+@@ -179,22 +203,18 @@
+ // ============================ 以下为所需绘制内容 ==============================
+     TreeParser treeParser;
+     int32_t width, height;
+-    rootNode = treeParser.parse(app, RS_TREE_PATH, width, height, &animationsList);
++    currentScene = scenes[chosen.load()];
++    sampledFrame = 0;
++    rootNode = treeParser.parse(app, std::string("RSTree/") + currentScene + ".txt", width, height, &animationsList);
+ //    rootNode = testRenderTree();
+ //    LOGI("%s", rootNode->dumpTree().c_str());
+ 
+     deviceInfo.initialized_ = true;
+ 
+-    cpu_set_t cpuset;
+-    CPU_ZERO(&cpuset);          // 清空所有核心的标志位
+-    CPU_SET(MAINTHREAD_CORE, &cpuset);  // 设置核心 ID，例如将线程绑定到核心 1
+-
+-    int result = sched_setaffinity(0, sizeof(cpu_set_t), &cpuset);  // 设置亲和性
+-    if (result != 0) {
+-        LOGE("fail to set affinity %d!", MAINTHREAD_CORE);
+-    } else {
+-        LOGI("binds to core %d", MAINTHREAD_CORE);
+-    }
++    // Let the emulator schedule all threads without device-specific pinning.
++    __android_log_print(ANDROID_LOG_INFO, "SPARS_P3",
++        R"({"event":"start","scene":"%s","workers":%d,"window":%d,"warmup":5,"frames":60,"margin":2})",
++        currentScene, RENDER_THREAD_COUNT, MAX_COLLECT_REORDER);
+ 
+     return true;
+ }
+@@ -301,9 +321,15 @@
+             .pImageIndices = &nextIndex,
+             .pResults = &result,
+     };
+-    vkQueuePresentKHR(deviceInfo.queue_, &presentInfo);
++    const VkResult present = vkQueuePresentKHR(deviceInfo.queue_, &presentInfo);
+     ATrace_endSection();
+ 
+     ATrace_endSection();
++    if (sampledFrame < 65 && ++sampledFrame > 5) {
++        renderWorkerPool.report(currentScene, sampledFrame, static_cast<int>(present));
++        if (sampledFrame == 65)
++            __android_log_print(ANDROID_LOG_INFO, "SPARS_P3",
++                R"({"event":"done","scene":"%s","frames":60})", currentScene);
++    }
+     return true;
+ }
+--- a/Spars/prf/app/src/main/cpp/config.h
++++ b/Spars/prf/app/src/main/cpp/config.h
+@@ -2,7 +2,7 @@
+ #define PRF_CONFIG_H
+ 
+ #define RS_TREE_PATH "RSTree/services-X5.txt"
+-#define RENDER_THREAD_COUNT 5
++#define RENDER_THREAD_COUNT 3
+ #define DIVIDE_BY 1.6
+ #define MAINTHREAD_CORE 9
+ 
+--- a/Spars/prf/app/src/main/cpp/drawTaskContainer/DrawTaskList.cpp
++++ b/Spars/prf/app/src/main/cpp/drawTaskContainer/DrawTaskList.cpp
+@@ -77,6 +77,7 @@
+         if (!batchDrawCmdWithDrawTasks(drawCmd.get(), renderNode)) {
+             uint32_t taskId = drawTasks_.size(); // 确保插入id始终从0开始递增
+             drawTasks_.push_back(drawCmd->encapsulateIntoDrawTask(taskId, renderNode));
++            drawTasks_.back()->observedMembers.push_back(drawTasks_.back()->boundingBox_);
+         }
+ 
+     }
+@@ -97,6 +98,7 @@
+         uint32_t ret = drawTasks_[size - 1 - i]->batchWith(drawCmd, cmdBoundBox, renderNode);
+ 
+         if (ret == BATCH_SUCCESSFUL) {
++            drawTasks_[size - 1 - i]->observedMembers.push_back(cmdBoundBox);
+             return true;
+         } else if (ret == BATCH_FAIL_OVERLAP) {
+             // 无法再往前迭代了
+--- a/Spars/prf/app/src/main/cpp/engine2d/DrawTask.h
++++ b/Spars/prf/app/src/main/cpp/engine2d/DrawTask.h
+@@ -53,6 +53,7 @@
+     virtual DrawResource draw() = 0;
+ 
+     // 该任务的绘制范围，为了合批和乱序插入
++    std::vector<Rect> observedMembers; // screen coordinates before task union
+     Rect boundingBox_; // TODO: public for convenience
+ 
+     /**
+--- a/Spars/prf/app/src/main/cpp/renderWorker/RenderWorkerPool.h
++++ b/Spars/prf/app/src/main/cpp/renderWorker/RenderWorkerPool.h
+@@ -30,6 +30,9 @@
+ public:
+     RenderWorkerPool();
+ 
++    void report(const char *scene, unsigned frame, int present) {
++        drcqOut_.report(scene, frame, present);
++    }
+     void init();
+     void start();
+     void join();
+--- a/Spars/prf/app/src/main/cpp/renderWorker/RenderWorkerThread.cpp
++++ b/Spars/prf/app/src/main/cpp/renderWorker/RenderWorkerThread.cpp
+@@ -14,7 +14,7 @@
+ #include <stdio.h>
+ 
+ 
+-int affinityArray[9] = {4, 6, 5, 7, 8, 0, 1, 2, 3};
++int affinityArray[9] = {-1, -1, -1, -1, -1, -1, -1, -1, -1};
+ 
+ // bind thread to specific cores
+ void set_thread_affinity(uint32_t worker_id) {
+--- a/Spars/prf/app/src/main/cpp/utils/DrawResourceCollectorQueue.cpp
++++ b/Spars/prf/app/src/main/cpp/utils/DrawResourceCollectorQueue.cpp
+@@ -20,6 +20,8 @@
+ 
+     drawTaskList_ = drawTaskList;
+     priorityReturned_ = 0;
++    observations_.assign(len, Observation{});
++    windows_ = early_ = 0;
+ }
+ 
+ void DrawResourceCollectorQueue::produce(const std::shared_ptr<DrawResource>& drawResource)
+@@ -56,6 +58,7 @@
+             // 有后续已渲染完成任务，可以考虑提前。在已经堆积太多时不考虑
+             uint32_t taskRendered = taskRendered_.load();
+             if (taskRendered > priorityReturned_ && taskRendered <= priorityReturned_ + MAX_COLLECT_REORDER) {
++                ++windows_;
+                 std::vector<Rect> bbxs; // 所有需要检查的bbx
+                 for (uint32_t i = priorityReturned_; i < priorityReturned_ + MAX_COLLECT_REORDER; i++) {
+                     // 提前失败
+@@ -66,16 +69,28 @@
+                     DrawResourceStatus curr = statusList_[i].load();
+ 
+                     // 试图让该节点提前收集
++                    auto &obs = observations_[i];
++                    const unsigned span = i - priorityReturned_;
++                    if (span) obs.visited = true;
+                     if (curr == DrawResourceStatus::RENDERED) {
++                        if (span) obs.ready = true;
++                        uint32_t j = priorityReturned_;
+                         bool canCollectNow = true;
+                         for(Rect bbx : bbxs) {
++                            // The original scan appends every index before i, even COLLECTED.
++                            unsigned d = i - j++;
++                            ++obs.checks[d];
+                             if (isOverlap(bbx, drawTaskList_->getDrawTask(i)->boundingBox_)) {
+                                 canCollectNow = false;
++                                ++obs.hits[d];
++                                if (statusList_[i-d].load() != DrawResourceStatus::COLLECTED)
++                                    obs.pending[d] = true;
+                                 break; // 一旦有重叠就不能提前收集
+                             }
+                         }
+                         // 可以提前
+                         if (canCollectNow) {
++                            if (span) ++early_;
+                             statusList_[i].store(DrawResourceStatus::COLLECTED);
+                             return drawResourceQueue_[i]; // 不必去管priorityReturned_
+                         } else {
+@@ -105,3 +120,114 @@
+     }
+ }
+ 
++
++#include <android/log.h>
++#include <cmath>
++#include <algorithm>
++
++namespace {
++bool known(DrawTask &task) {
++    switch (task.getType()) {
++        case RECTS_DRAWTASK: case CIRCLES_DRAWTASK:
++        case IMAGE_DRAWTASK: case RRECTS_DRAWTASK: break;
++        default: return false;
++    }
++    if (task.observedMembers.empty()) return false;
++    for (const auto &r : task.observedMembers)
++        if (!std::isfinite(r.x_) || !std::isfinite(r.y_) ||
++            !std::isfinite(r.x_ + r.w_) || !std::isfinite(r.y_ + r.h_) ||
++            !(r.w_ > 0 && r.h_ > 0)) return false;
++    return true;
++}
++
++bool eligiblePair(DrawTask &a, DrawTask &b) {
++    return (a.observedMembers.size() > 1 || b.observedMembers.size() > 1)
++           && known(a) && known(b);
++}
++
++bool disjoint(const DrawTask &a, const DrawTask &b, unsigned &count) {
++    for (const Rect &r : a.observedMembers) {
++        // Match the static screen: 2 px on one side of the comparison.
++        Rect padded = Rect::MakeXYWH(r.x_ - 2, r.y_ - 2, r.w_ + 4, r.h_ + 4);
++        for (const Rect &s : b.observedMembers) {
++            ++count;
++            if (isOverlap(padded, s)) return false;
++        }
++    }
++    return true;
++}
++}
++
++// Delayed until presentation. All draw tasks still belong to this frame.
++// No hypothetical follow-up comparison contributes to the observed counts.
++void DrawResourceCollectorQueue::report(const char *scene, unsigned frame, int present) {
++    unsigned tasks = drawTaskList_->getTaskNum(), batches = 0, members = 0, maxBatch = 0;
++    unsigned visited = 0, ready = 0, checks = 0, hits = 0, pairs = 0, conflicts = 0;
++    unsigned eligible = 0, candidates = 0, memberChecks = 0, maxProduct = 0;
++    unsigned pending = 0, pendingCandidates = 0, candidateTasks = 0, releasable = 0;
++    unsigned pendingReleasable = 0, extraChecks = 0, extraMembers = 0;
++    int exA = -1, exB = -1, exM = 0, exN = 0, exTypeA = -1, exTypeB = -1;
++    for (unsigned i = 0; i < tasks; ++i) {
++        auto &obs = observations_[i];
++        auto b = drawTaskList_->getDrawTask(i);
++        unsigned n = b->observedMembers.size();
++        members += n;
++        batches += n > 1;
++        maxBatch = std::max(maxBatch, n);
++        visited += obs.visited;
++        ready += obs.ready;
++        bool candidate = false, releasableHere = false, pendingHere = false;
++        for (unsigned d = 1; d < MAX_COLLECT_REORDER; ++d) {
++            checks += obs.checks[d];
++            pairs += obs.checks[d] != 0;
++            if (!obs.hits[d]) continue;
++            ++conflicts;
++            hits += obs.hits[d];
++            pending += obs.pending[d];
++            auto a = drawTaskList_->getDrawTask(i-d);
++            if (!eligiblePair(*a, *b)) continue;
++            ++eligible;
++            unsigned m = a->observedMembers.size();
++            maxProduct = std::max(maxProduct, m*n);
++            if (!disjoint(*a, *b, memberChecks)) continue;
++            ++candidates;
++            pendingCandidates += obs.pending[d];
++            candidate = true;
++            if (exA < 0) {
++                exA = i-d; exB = i; exM = m; exN = n;
++                exTypeA = a->getType(); exTypeB = b->getType();
++            }
++            // This was the first failed pair. Earlier boxes already passed.
++            // Check every remaining predecessor, including COLLECTED like upstream.
++            bool clear = true;
++            for (unsigned k = i-d+1; k < i; ++k) {
++                ++extraChecks;
++                auto c = drawTaskList_->getDrawTask(k);
++                if (isOverlap(c->boundingBox_, b->boundingBox_) &&
++                    !(eligiblePair(*c, *b) && disjoint(*c, *b, extraMembers))) {
++                    clear = false;
++                    break;
++                }
++            }
++            releasableHere |= clear;
++            pendingHere |= clear && obs.pending[d];
++        }
++        candidateTasks += candidate;
++        releasable += releasableHere;
++        pendingReleasable += pendingHere;
++    }
++    __android_log_print(ANDROID_LOG_INFO, "SPARS_P3",
++        R"({"event":"frame","scene":"%s","frame":%u,"present":%d,)"
++        R"("tasks":%u,"batches":%u,"members":%u,"max_batch":%u,)"
++        R"("windows":%u,"visited":%u,"ready":%u,"checks":%u,"pairs":%u,)"
++        R"("hits":%u,"conflicts":%u,"eligible":%u,"candidates":%u,"early":%u,)"
++        R"("member_checks":%u,"max_product":%u,"pending":%u,"pending_candidates":%u,)"
++        R"("candidate_tasks":%u,"releasable":%u,"pending_releasable":%u,)"
++        R"("extra_checks":%u,"extra_members":%u,)"
++        R"("ex_a":%d,"ex_b":%d,"ex_m":%d,"ex_n":%d,"ex_type_a":%d,"ex_type_b":%d})",
++        scene, frame, present, tasks, batches, members, maxBatch,
++        windows_, visited, ready, checks, pairs, hits, conflicts, eligible, candidates,
++        early_, memberChecks, maxProduct, pending, pendingCandidates, candidateTasks,
++        releasable, pendingReleasable, extraChecks, extraMembers, exA, exB, exM, exN,
++        exTypeA, exTypeB);
++}
+--- a/Spars/prf/app/src/main/cpp/utils/DrawResourceCollectorQueue.h
++++ b/Spars/prf/app/src/main/cpp/utils/DrawResourceCollectorQueue.h
+@@ -22,6 +22,15 @@
+ class DrawResourceCollectorQueue
+ {
+ private:
++    // Only the original consumer thread reads or writes these observations.
++    struct Observation {
++        bool visited = false, ready = false;
++        unsigned checks[MAX_COLLECT_REORDER]{}, hits[MAX_COLLECT_REORDER]{};
++        bool pending[MAX_COLLECT_REORDER]{};
++    };
++    std::vector<Observation> observations_;
++    unsigned windows_ = 0, early_ = 0;
++
+     std::vector<std::shared_ptr<DrawResource>> drawResourceQueue_;
+     std::atomic<DrawResourceStatus>* statusList_ = nullptr; // 与drawResourceQueue_一一对应，提前完成的会在此标记
+ 
+@@ -36,6 +45,7 @@
+ 
+ public:
+ 
++    void report(const char *scene, unsigned frame, int present);
+     void reset(DrawTaskList *drawTaskList);
+ 
+     void produce(const std::shared_ptr<DrawResource>& drawResource);
+--- a/Spars/prf/app/src/main/java/com/android/prf/MainActivity.java
++++ b/Spars/prf/app/src/main/java/com/android/prf/MainActivity.java
+@@ -20,8 +20,11 @@
+ 
+ public class MainActivity extends GameActivity {
+ 
++    private static native void setScene(String scene);
++
+     @Override
+     protected void onCreate(Bundle savedInstanceState) {
++        setScene(getIntent().getStringExtra("scene"));
+         super.onCreate(savedInstanceState);
+         getWindow().setFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON,
+                 WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
